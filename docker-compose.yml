@@ -1,0 +1,42 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: retail_postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-retail_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-retail_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-retail_sales}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-retail_user} -d ${POSTGRES_DB:-retail_sales}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  etl:
+    build:
+      context: .
+    container_name: retail_etl
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-retail_user}:${POSTGRES_PASSWORD:-retail_pass}@postgres:5432/${POSTGRES_DB:-retail_sales}
+      RAW_DIR: /app/data/raw
+      PROCESSED_DIR: /app/data/processed
+      EXPORTS_DIR: /app/data/exports
+      SCHEMA_PATH: /app/database/schema.sql
+      CHUNK_SIZE: 1000
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./:/app
+
+volumes:
+  postgres_data:
+
